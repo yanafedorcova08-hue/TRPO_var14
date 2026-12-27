@@ -1,0 +1,458 @@
+
+openapi: 3.0.3
+
+info:
+  title: API информационной системы «Верные друзья»
+  description: REST API сети зоомагазинов «Верные друзья»
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3001/api/v1
+    description: Локальный сервер
+
+tags:
+  - name: Health
+    description: Проверка сервера
+  - name: Auth
+    description: Регистрация и авторизация
+  - name: Account
+    description: Управление аккаунтами
+  - name: Products
+    description: Категории и товары
+  - name: Animals
+    description: Животные
+  - name: Orders
+    description: Заказы
+
+paths:
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Проверка работы сервера и базы данных
+      responses:
+        '200':
+          description: Сервер и база данных доступны
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, full_name]
+              properties:
+                email:
+                  type: string
+                  example: user@example.com
+                password:
+                  type: string
+                  example: password123
+                full_name:
+                  type: string
+                  example: Иван Иванов
+      responses:
+        '201':
+          description: Пользователь зарегистрирован
+        '400':
+          description: Ошибка проверки данных
+        '409':
+          description: Email уже используется
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Авторизация пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Успешная авторизация
+        '401':
+          description: Неверный email или пароль
+
+  /account:
+    get:
+      tags: [Account]
+      summary: Получение личного кабинета
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Данные аккаунта
+        '403':
+          description: Доступ запрещён
+
+  /accounts:
+    get:
+      tags: [Account]
+      summary: Получение списка аккаунтов
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Список аккаунтов
+        '403':
+          description: Недостаточно прав
+
+    post:
+      tags: [Account]
+      summary: Создание аккаунта администратором
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, full_name]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                full_name:
+                  type: string
+                role:
+                  type: string
+                  enum: [USER, OPERATOR, ADMIN]
+      responses:
+        '201':
+          description: Аккаунт создан
+        '400':
+          description: Некорректные данные
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Email уже существует
+
+  /accounts/{id}/block:
+    patch:
+      tags: [Account]
+      summary: Блокировка или разблокировка аккаунта
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_blocked]
+              properties:
+                is_blocked:
+                  type: boolean
+      responses:
+        '200':
+          description: Состояние аккаунта изменено
+        '400':
+          description: Некорректные данные
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Аккаунт не найден
+
+  /products/categories:
+    get:
+      tags: [Products]
+      summary: Получение категорий товаров
+      responses:
+        '200':
+          description: Список категорий
+
+  /products:
+    get:
+      tags: [Products]
+      summary: Получение списка товаров
+      responses:
+        '200':
+          description: Список товаров
+
+    post:
+      tags: [Products]
+      summary: Добавление товара
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, name, price, stock]
+              properties:
+                sku:
+                  type: string
+                name:
+                  type: string
+                description:
+                  type: string
+                price:
+                  type: number
+                stock:
+                  type: integer
+                category_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Товар добавлен
+        '400':
+          description: Ошибка данных
+        '403':
+          description: Недостаточно прав
+        '409':
+          description: Товар с таким артикулом уже существует
+
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: Получение товара по идентификатору
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Информация о товаре
+        '404':
+          description: Товар не найден
+
+    patch:
+      tags: [Products]
+      summary: Изменение товара
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Товар изменён
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Товар не найден
+
+    delete:
+      tags: [Products]
+      summary: Удаление товара
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Товар удалён
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Товар не найден
+
+  /animals:
+    get:
+      tags: [Animals]
+      summary: Получение списка животных
+      responses:
+        '200':
+          description: Список животных
+
+    post:
+      tags: [Animals]
+      summary: Добавление животного
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '201':
+          description: Животное добавлено
+        '403':
+          description: Недостаточно прав
+
+  /animals/{id}:
+    get:
+      tags: [Animals]
+      summary: Получение животного по идентификатору
+      parameters:
+        - $ref: '#/components/parameters/AnimalId'
+      responses:
+        '200':
+          description: Информация о животном
+        '404':
+          description: Животное не найдено
+
+    patch:
+      tags: [Animals]
+      summary: Изменение животного
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/AnimalId'
+      responses:
+        '200':
+          description: Данные изменены
+        '403':
+          description: Недостаточно прав
+
+    delete:
+      tags: [Animals]
+      summary: Удаление животного
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/AnimalId'
+      responses:
+        '200':
+          description: Животное удалено
+        '403':
+          description: Недостаточно прав
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: Получение списка заказов
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Список заказов
+        '403':
+          description: Доступ запрещён
+
+    post:
+      tags: [Orders]
+      summary: Создание заказа
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      product_id:
+                        type: string
+                        format: uuid
+                      quantity:
+                        type: integer
+      responses:
+        '201':
+          description: Заказ создан
+        '400':
+          description: Некорректные данные
+        '403':
+          description: Доступ запрещён
+        '409':
+          description: Недостаточно товара на складе
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Получение заказа
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Информация о заказе
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Заказ не найден
+
+    patch:
+      tags: [Orders]
+      summary: Изменение статуса заказа
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Статус изменён
+        '403':
+          description: Недостаточно прав
+        '404':
+          description: Заказ не найден
+
+  /orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: Отмена заказа пользователем
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Заказ отменён
+        '403':
+          description: Отмена запрещена
+        '404':
+          description: Заказ не найден
+
+components:
+  parameters:
+    UserId:
+      name: X-User-Id
+      in: header
+      required: true
+      description: Идентификатор авторизованного пользователя
+      schema:
+        type: string
+        format: uuid
+
+    ProductId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    AnimalId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
